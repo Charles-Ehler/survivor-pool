@@ -125,8 +125,8 @@ const PLAYERS = [
   .chart svg { display:block; width:100%; height:auto; overflow:visible; }
   .chart .axis { stroke:var(--line); }
   .chart .zero { stroke:var(--muted); stroke-dasharray:4 4; }
-  .chart text { fill:var(--muted); font:600 11px Inter, sans-serif; }
-  .chart .lbl { font-size:13px; font-weight:800; }
+  .chart text { fill:var(--muted); font:600 16px Inter, sans-serif; }
+  .chart .lbl { font-size:20px; font-weight:800; }
   .chart .key { display:flex; flex-wrap:wrap; gap:4px 16px; color:var(--muted); font-size:.85rem; padding:6px 4px 8px; }
   .chart .key i { display:inline-block; width:14px; height:3px; border-radius:2px; vertical-align:middle; margin-right:6px; }
   @media (prefers-reduced-motion: reduce) { .torch, .spoken { animation:none; } }
@@ -191,7 +191,7 @@ function stakesCard(table, left) {
 function moneyChart(boots) {
   if (!boots.length) return "";
   const h = history(PLAYERS, boots), shown = PLAYERS.length === 2 ? [0] : PLAYERS.map((_, i) => i);
-  const W = 600, H = 220, L = 34, Rt = 84, T = 14, B = 26;
+  const W = 600, H = 260, L = 48, Rt = 70, T = 16, B = 30;
   const top = Math.max(2, ...h.flat().map(Math.abs));
   const x = i => L + (i / (h.length - 1)) * (W - L - Rt), y = v => T + (1 - (v + top) / (2 * top)) * (H - T - B);
   const ticks = h.map((_, i) => i).filter(i => i === 0 || i === h.length - 1 || i % 5 === 0);
