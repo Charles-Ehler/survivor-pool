@@ -1,6 +1,6 @@
 // Run: node test.js
 const assert = require("assert");
-const { WIKI, norm, parseCast, parseWins, winsFor, standings } = require("./pool.js");
+const { WIKI, norm, parseCast, parseWins, winsFor, nextEpisode, history, standings } = require("./pool.js");
 
 const players = [
   { name: "A", picks: ["Patt Cannaday", "Mike Pinsky"] },
@@ -49,6 +49,20 @@ assert.deepStrictEqual(winsFor("Thien An Nguyen", wins), { rew: 1, imm: 0 });
 assert.deepStrictEqual(winsFor("Cristian Chavez", wins), { rew: 0, imm: 1 });
 assert.deepStrictEqual(winsFor("Linnea Capobianco", wins), { rew: 0, imm: 0 });
 assert.deepStrictEqual(winsFor("Guest Person", wins), { rew: 0, imm: 0 });
+
+// Next episode: first row with nobody eliminated, 8 PM Eastern. December is
+// UTC-5, so 01:00 UTC the next day. Commented-out rows do not count.
+const upcoming = summary.replace("\n|}", '\n|-\n! 11\n| "[[#ep4|D]]"\n| December 2, 2026\n|\n|\n|\n|\n|\n|-\n<!--\n! 12\n| "[[#ep5|E]]"\n| x\n-->\n|}');
+const ep = nextEpisode(upcoming);
+assert.strictEqual(ep.no, "11");
+assert.strictEqual(ep.airs.toISOString(), "2026-12-03T01:00:00.000Z");
+assert.strictEqual(nextEpisode(summary), null);
+
+// Chart history: one point per vote plus the start, same nets as standings.
+const h = history(players, boots);
+assert.strictEqual(h.length, boots.length + 1);
+assert.deepStrictEqual(h[0], [0, 0]);
+assert.deepStrictEqual(h.at(-1), [a.net, b.net]);
 
 // The live page still parses and has all four picks.
 fetch(WIKI).then(r => r.json()).then(({ parse }) => {

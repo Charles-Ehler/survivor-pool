@@ -47,14 +47,13 @@ function parseCast(wikitext) {
   return { cast, boots };
 }
 
-// Individual challenge wins from the Season summary table, keyed by the name
-// Wikipedia uses there ("Mike", "Jelly", "Kilby"). Tribe wins sit inside
-// {{stribe}} templates and are dropped, so only individual wins count.
-// Bracketed names are reward guests, not winners. The table merges cells with
-// rowspan and colspan, so cells are laid on a grid first; Reward is column 3,
-// Immunity column 4, and a merged cell counts once.
-function parseWins(wikitext) {
-  const table = (wikitext.split(/==\s*Season summary\s*==/)[1] || "").split("\n|}")[0];
+// The Season summary table, laid on a grid. It merges cells with rowspan and
+// colspan, so every row gets the merged cell repeated in each slot it covers.
+// Columns: 0 No., 1 Title, 2 Air date, 3 Reward, 4 Immunity, 5 Journey,
+// 6 Tribe, 7 Eliminated player.
+function summaryGrid(wikitext) {
+  // Commented-out rows (a future episode not announced yet) are not real rows.
+  const table = (wikitext.split(/==\s*Season summary\s*==/)[1] || "").replace(/<!--[\s\S]*?-->/g, "").split("\n|}")[0];
   const grid = [];
   table.split("\n|-").forEach((row, r) => {
     grid[r] ||= [];
@@ -69,6 +68,15 @@ function parseWins(wikitext) {
       col += span("colspan");
     }
   });
+  return grid;
+}
+
+// Individual challenge wins, keyed by the name Wikipedia uses in the summary
+// ("Mike", "Jelly", "Kilby"). Tribe wins sit inside {{stribe}} templates and
+// are dropped, so only individual wins count. Bracketed names are reward
+// guests, not winners. A merged cell counts once.
+function parseWins(wikitext) {
+  const grid = summaryGrid(wikitext);
   const wins = {};
   ["rew", "imm"].forEach((kind, i) => {
     for (const cell of new Set(grid.map(row => row[3 + i]).filter(Boolean))) {
@@ -81,6 +89,27 @@ function parseWins(wikitext) {
     }
   });
   return wins;
+}
+
+// The next episode with no one eliminated yet: { no, airs }. Survivor airs
+// Wednesdays at 8 PM Eastern, and airs is that moment as a real Date.
+function nextEpisode(wikitext) {
+  for (const row of summaryGrid(wikitext)) {
+    if (!row[1] || !row[1].text.includes("[[#ep") || (row[7] && row[7].text.trim())) continue;
+    const day = new Date(row[2].text.replace(/<[^>]*>|\{\{[^}]*\}\}/g, "").trim() + " 12:00 UTC");
+    if (isNaN(day)) continue;
+    // Eastern is UTC-4 in summer and UTC-5 in winter; ask the browser which.
+    const off = +(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", timeZoneName: "shortOffset" })
+      .formatToParts(day).find(p => p.type === "timeZoneName").value.match(/-?\d+/)[0]);
+    return { no: row[0].text.replace(/\D/g, ""), airs: new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 20 - off)) };
+  }
+  return null;
+}
+
+// Net money for every player after each vote, for the chart. Point 0 is the start.
+function history(players, boots) {
+  return boots.map((_, i) => standings(players, boots.slice(0, i + 1)).map(p => p.net))
+    .reduce((h, nets) => [...h, nets], [players.map(() => 0)]);
 }
 
 // Wins for one castaway: Wikipedia's summary may use first name, nickname, or last name.
@@ -109,4 +138,4 @@ function standings(players, boots) {
   }));
 }
 
-if (typeof module !== "undefined") module.exports = { WIKI, norm, parseCast, parseWins, winsFor, standings };
+if (typeof module !== "undefined") module.exports = { WIKI, norm, parseCast, parseWins, winsFor, nextEpisode, history, standings };

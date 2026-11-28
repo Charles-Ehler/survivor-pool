@@ -15,7 +15,7 @@ const PLAYERS = [
 // ===== END OF EDIT PART =====
 </script>
 <!-- Bump v when pool.js changes, or browsers mix a cached pool.js with a new page. -->
-<script src="pool.js?v=3"></script>
+<script src="pool.js?v=4"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -23,7 +23,11 @@ const PLAYERS = [
     --night:#0b1410; --panel:#13221a; --panel2:#1a2e23; --line:#2a4234;
     --ink:#f4ead6; --muted:#a9bba9; --fire:#ff7a1a; --ember:#ffc24a; --blood:#e2452b;
     --savu:#3aa0ff; --toka:#ffb000; --dina:#c084fc; --tovuto:#4ade80; --none:#9aa39a;
+    --up:#7ee08a; --on-light:#111;
+    /* One line color per player in the money chart, in PLAYERS order. */
+    --p0:var(--ember); --p1:var(--savu); --p2:var(--tovuto); --p3:var(--dina);
   }
+  html, body { overflow-x:clip; }
   * { box-sizing:border-box; }
   body {
     margin:0; color:var(--ink); font:16px/1.5 Inter, system-ui, sans-serif;
@@ -52,13 +56,13 @@ const PLAYERS = [
   .spoken { border-color:var(--blood); animation:pulse 1.6s ease-out 2; }
   @keyframes pulse { 0% { box-shadow:0 0 0 0 #e2452baa; } 100% { box-shadow:0 0 0 24px #e2452b00; } }
 
-  .players { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:18px; margin:26px 0 34px; }
+  .players { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap:18px; margin:26px 0 34px; }
   .player { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:18px; }
   .player .top { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:12px; }
   .player h2 { margin:0; font-size:2rem; }
   .money { font-size:2.6rem; color:var(--ember); }
   .net { font-weight:800; font-size:.85rem; }
-  .net.up { color:#7ee08a; } .net.down { color:var(--blood); }
+  .net.up { color:var(--up); } .net.down { color:var(--blood); }
   .picks { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 
   .pick { position:relative; border-radius:14px; overflow:hidden; aspect-ratio:3/4; background:var(--panel2); }
@@ -87,7 +91,7 @@ const PLAYERS = [
   .chip .own { color:var(--ember); font-weight:800; margin-left:6px; }
   .chip.out { opacity:.45; text-decoration:line-through; }
   .note { color:var(--muted); font-size:.85rem; margin:-6px 0 14px; }
-  .left { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:10px; margin-bottom:16px; }
+  .left { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap:10px; margin-bottom:16px; }
   .castaway { display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:10px 14px; }
   .castaway.fav { border-color:var(--ember); box-shadow:0 0 24px #ffc24a33; }
   .rank { font-size:1.6rem; color:var(--muted); width:1.4ch; text-align:center; }
@@ -107,6 +111,24 @@ const PLAYERS = [
   .warn { color:var(--blood); font-weight:600; text-align:center; }
   .toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:var(--blood); color:#fff;
            padding:12px 20px; border-radius:99px; font-weight:800; box-shadow:0 8px 30px #000a; }
+  .next { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px 18px;
+          border:1px dashed var(--line); border-radius:99px; padding:10px 18px; margin:0 auto 18px; width:fit-content; max-width:100%; }
+  .next .when { color:var(--muted); font-size:.9rem; }
+  .next .count { font-size:1.6rem; color:var(--ember); font-variant-numeric:tabular-nums; }
+  .next.live { border:1px solid var(--blood); }
+  .next.live .count { color:var(--blood); }
+  .stakes { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--fire); border-radius:14px;
+            padding:14px 18px; margin:0 0 34px; }
+  .stakes p { margin:4px 0; }
+  .stakes b { color:var(--ember); }
+  .chart { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 14px 6px; margin-bottom:34px; }
+  .chart svg { display:block; width:100%; height:auto; overflow:visible; }
+  .chart .axis { stroke:var(--line); }
+  .chart .zero { stroke:var(--muted); stroke-dasharray:4 4; }
+  .chart text { fill:var(--muted); font:600 11px Inter, sans-serif; }
+  .chart .lbl { font-size:13px; font-weight:800; }
+  .chart .key { display:flex; flex-wrap:wrap; gap:4px 16px; color:var(--muted); font-size:.85rem; padding:6px 4px 8px; }
+  .chart .key i { display:inline-block; width:14px; height:3px; border-radius:2px; vertical-align:middle; margin-right:6px; }
   @media (prefers-reduced-motion: reduce) { .torch, .spoken { animation:none; } }
 </style>
 </head>
@@ -124,7 +146,77 @@ const PLAYERS = [
 const slug = s => norm(s).replace(/[^a-z]+/g, "-");
 const initials = s => norm(s).split(" ").map(w => w[0]).join("").toUpperCase();
 const clock = d => d.toLocaleTimeString([], { hour:"numeric", minute:"2-digit", hour12:true });
-let lastBoots = null;
+let lastBoots = null, next = null;
+const LIVE_HOURS = 3; // an episode plus a little slack for the East Coast feed
+
+// "Ep 11 · Wed, Dec 2, 7:00 PM" in the viewer's own time, plus a live countdown.
+function nextPill() {
+  if (!next) return "";
+  const ms = next.airs - Date.now(), live = ms <= 0 && -ms < LIVE_HOURS * 36e5;
+  const when = `${next.airs.toLocaleDateString([], { weekday:"short", month:"short", day:"numeric" })}, ${clock(next.airs)}`;
+  let count;
+  if (live) count = "On the air now";
+  else if (ms <= 0) count = "Waiting on the boot";
+  else {
+    const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60;
+    count = d ? `${d}d ${h}h ${m}m` : h ? `${h}h ${m}m` : `${m}m`;
+  }
+  return `<div class="next ${live ? "live" : ""}" id="next">
+    <span class="kicker">Next tribal · Ep ${next.no}</span>
+    <span class="count display">${count}</span>
+    <span class="when">${when}${live ? " · checking every minute" : ""}</span></div>`;
+}
+
+// What the remaining votes can still swing.
+function stakesCard(table, left) {
+  const R = Math.max(0, left.length - 3);
+  const lines = [R ? `<p><b>${R} vote${R === 1 ? "" : "s"}</b> left before the final three.</p>`
+                   : `<p><b>Final three.</b> No more boots, so the money is locked.</p>`];
+  const alive = table.map(p => p.picks.filter(k => !k.out).map(k => k.name));
+  if (R) table.forEach((p, i) => lines.push(alive[i].length
+    ? `<p>${p.name}: ${alive[i].join(" and ")} still in, worth up to <b>$${alive[i].length * R}</b> more.</p>`
+    : `<p>${p.name}: no castaways left.</p>`));
+  // Two players and only one still has castaways: the end is easy to call.
+  const live = table.map((p, i) => [p, alive[i]]).filter(([, a]) => a.length);
+  if (R && table.length === 2 && live.length === 1) {
+    const [[p, a]] = live, end = p.net + a.length * R;
+    const verdict = end > 0 ? `finishes up <b>$${end}</b>` : end < 0 ? `still owes <b>$${-end}</b>` : `breaks <b>even</b>`;
+    lines.push(`<p>If ${a.join(" and ")} make${a.length === 1 ? "s" : ""} the final three, ${p.name} ${verdict}.</p>`);
+  }
+  return `<div class="stakes">${lines.join("")}</div>`;
+}
+
+// Net money after every vote. With two players one line says it all: above
+// the dashed line, the first player is ahead.
+function moneyChart(boots) {
+  if (!boots.length) return "";
+  const h = history(PLAYERS, boots), shown = PLAYERS.length === 2 ? [0] : PLAYERS.map((_, i) => i);
+  const W = 600, H = 220, L = 34, Rt = 84, T = 14, B = 26;
+  const top = Math.max(2, ...h.flat().map(Math.abs));
+  const x = i => L + (i / (h.length - 1)) * (W - L - Rt), y = v => T + (1 - (v + top) / (2 * top)) * (H - T - B);
+  const ticks = h.map((_, i) => i).filter(i => i === 0 || i === h.length - 1 || i % 5 === 0);
+  const lines = shown.map(j => {
+    const end = h.at(-1)[j], name = PLAYERS[j].name;
+    return `<polyline fill="none" stroke="var(--p${j % 4})" stroke-width="3" stroke-linejoin="round" points="${h.map((n, i) => `${x(i)},${y(n[j])}`).join(" ")}"/>
+      <circle cx="${x(h.length - 1)}" cy="${y(end)}" r="5" fill="var(--p${j % 4})"/>
+      <text class="lbl" x="${x(h.length - 1) + 10}" y="${y(end) + 4}" style="fill:var(--p${j % 4})">${PLAYERS.length === 2 ? "" : name + " "}${end < 0 ? "-" : "+"}$${Math.abs(end)}</text>`;
+  }).join("");
+  const key = PLAYERS.length === 2
+    ? `<span>Above the line: ${PLAYERS[0].name} is ahead. Below: ${PLAYERS[1].name} is.</span>`
+    : PLAYERS.map((p, j) => `<span><i style="background:var(--p${j % 4})"></i>${p.name}</span>`).join("");
+  return `<h3 class="display">The money, vote by vote</h3>
+    <div class="chart">
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Net money after each vote">
+        <line class="zero" x1="${L}" x2="${W - Rt}" y1="${y(0)}" y2="${y(0)}"/>
+        <text x="${L - 6}" y="${y(top) + 4}" text-anchor="end">+$${top}</text>
+        <text x="${L - 6}" y="${y(0) + 4}" text-anchor="end">$0</text>
+        <text x="${L - 6}" y="${y(-top) + 4}" text-anchor="end">-$${top}</text>
+        ${ticks.map(i => `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${i === 0 ? "Start" : "Vote " + i}</text>`).join("")}
+        ${lines}
+      </svg>
+      <div class="key">${key}</div>
+    </div>`;
+}
 
 function render({ cast, boots, wins }) {
   const table = standings(PLAYERS, boots);
@@ -168,8 +260,10 @@ function render({ cast, boots, wins }) {
     </div>`;
 
   document.getElementById("app").innerHTML = `
+    ${nextPill()}
     ${spoken}
     <div class="banner">${money}</div>
+    ${stakesCard(table, left)}
     ${missing.length ? `<p class="warn">Can't find ${missing.join(", ")} in the cast. Check the spelling.</p>` : ""}
     <div class="players">${table.map(p => `
       <div class="player">
@@ -181,6 +275,7 @@ function render({ cast, boots, wins }) {
         <div class="picks">${p.picks.map(pickCard).join("")}</div>
       </div>`).join("")}
     </div>
+    ${moneyChart(boots)}
     <h3 class="display">Who's left: ${left.length} of ${cast.length}</h3>
     <p class="note">Ranked by individual challenge wins since the merge. An immunity win counts double. No betting odds exist yet for Survivor 51.</p>
     <div class="left">${left.map((c, i) => `
@@ -208,19 +303,23 @@ async function update() {
   try {
     const { parse } = await (await fetch(WIKI, { cache:"no-store" })).json();
     const data = { ...parseCast(parse.wikitext), wins: parseWins(parse.wikitext) };
+    next = nextEpisode(parse.wikitext);
     if (lastBoots !== null && data.boots.length > lastBoots) {
       const t = Object.assign(document.createElement("div"), { className:"toast", textContent:`🔥 New boot: ${data.boots.at(-1)}` });
       document.body.append(t); setTimeout(() => t.remove(), 8000);
     }
     lastBoots = data.boots.length;
     render(data);
-    foot.textContent = `Scores update from Wikipedia every 5 minutes. Last checked ${clock(new Date())}.`;
+    foot.textContent = `Scores update from Wikipedia every 5 minutes, every minute while an episode is on. Last checked ${clock(new Date())}.`;
   } catch {
     foot.textContent = `Can't reach the island right now. Trying again in 5 minutes.`;
   }
 }
-update();
-setInterval(update, 5 * 60 * 1000);
+// Check every minute while an episode is on the air, every 5 minutes otherwise.
+const onAir = () => next && Date.now() >= next.airs && Date.now() - next.airs < LIVE_HOURS * 36e5;
+(async function loop() { await update(); setTimeout(loop, (onAir() ? 1 : 5) * 60 * 1000); })();
+// Keep the countdown ticking between checks.
+setInterval(() => { const el = document.getElementById("next"); if (el) el.outerHTML = nextPill(); }, 30 * 1000);
 </script>
 </body>
 </html>
