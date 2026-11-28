@@ -85,6 +85,18 @@ const PLAYERS = [
   .chip { background:var(--panel); border:1px solid var(--line); border-radius:99px; padding:6px 12px; font-size:.9rem; }
   .chip .own { color:var(--ember); font-weight:800; margin-left:6px; }
   .chip.out { opacity:.45; text-decoration:line-through; }
+  .note { color:var(--muted); font-size:.85rem; margin:-6px 0 14px; }
+  .left { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:10px; margin-bottom:16px; }
+  .castaway { display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:10px 14px; }
+  .castaway.fav { border-color:var(--ember); box-shadow:0 0 24px #ffc24a33; }
+  .rank { font-size:1.6rem; color:var(--muted); width:1.4ch; text-align:center; }
+  .fav .rank { color:var(--ember); }
+  .face { position:relative; width:48px; height:48px; border-radius:50%; overflow:hidden; background:var(--panel2); flex:none; display:grid; place-items:center; color:var(--muted); }
+  .face img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 12%; }
+  .nm { font-size:1.4rem; }
+  .crown { font-family:Inter, sans-serif; font-size:.65rem; font-weight:800; letter-spacing:.12em; text-transform:uppercase; background:var(--ember); color:#111; padding:2px 7px; border-radius:99px; vertical-align:middle; }
+  .wins { font-size:.85rem; color:var(--muted); }
+  .wins b { color:var(--ember); }
 
   table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
   th, td { text-align:left; padding:8px 12px; border-top:1px solid var(--line); }
@@ -113,8 +125,11 @@ const initials = s => norm(s).split(" ").map(w => w[0]).join("").toUpperCase();
 const clock = d => d.toLocaleTimeString([], { hour:"numeric", minute:"2-digit", hour12:true });
 let lastBoots = null;
 
-function render({ cast, boots }) {
+function render({ cast, boots, wins }) {
   const table = standings(PLAYERS, boots);
+  const left = cast.filter(c => !c.out).map(c => ({ ...c, w: winsFor(c.name, wins) }))
+    .map(c => ({ ...c, score: c.w.imm * 2 + c.w.rew }))
+    .sort((a, b) => b.score - a.score || b.w.imm - a.w.imm || a.name.localeCompare(b.name));
   const tribeOf = n => (cast.find(c => norm(c.name) === norm(n)) || {}).tribe || "none";
   const owner = n => PLAYERS.filter(p => p.picks.some(k => norm(k) === norm(n))).map(p => p.name).join(", ");
   const missing = PLAYERS.flatMap(p => p.picks).filter(k => !cast.some(c => norm(c.name) === norm(k)));
@@ -165,10 +180,19 @@ function render({ cast, boots }) {
         <div class="picks">${p.picks.map(pickCard).join("")}</div>
       </div>`).join("")}
     </div>
-    <h3 class="display">Still on the island: ${cast.length - boots.length} of ${cast.length}</h3>
-    <div class="cast">${[...cast].sort((a, b) => a.out - b.out || a.name.localeCompare(b.name)).map(c => `
-      <span class="chip ${c.out ? "out" : ""}"><span class="tribe t-${c.tribe}">${c.tribe}</span> ${c.name}${owner(c.name) ? `<span class="own">${owner(c.name)}</span>` : ""}</span>`).join("")}
+    <h3 class="display">Who's left: ${left.length} of ${cast.length}</h3>
+    <p class="note">Ranked by individual challenge wins since the merge. An immunity win counts double. No betting odds exist yet for Survivor 51.</p>
+    <div class="left">${left.map((c, i) => `
+      <div class="castaway ${i === 0 && c.score ? "fav" : ""}">
+        <div class="rank display">${i + 1}</div>
+        <div class="face"><span class="display">${initials(c.name)}</span><img src="photos/${slug(c.name)}.webp" alt="" onerror="this.remove()"></div>
+        <div class="who">
+          <div class="display nm">${c.name}${i === 0 && c.score ? ` <span class="crown">Favorite</span>` : ""}</div>
+          <div class="wins">🗿 ${c.w.imm} immunity · 🍗 ${c.w.rew} reward${owner(c.name) ? ` · <b>${owner(c.name)}'s pick</b>` : ""}</div>
+        </div>
+      </div>`).join("")}
     </div>
+    <div class="cast">${boots.map(b => `<span class="chip out">${b}${owner(b) ? `<span class="own">${owner(b)}</span>` : ""}</span>`).join("")}</div>
     ${boots.length ? `
       <h3 class="display">Tribal Council Log</h3>
       <table><tr><th>#</th><th>Voted out</th>${PLAYERS.map(p => `<th class="n">${p.name}</th>`).join("")}</tr>
@@ -182,7 +206,7 @@ async function update() {
   const foot = document.getElementById("foot");
   try {
     const { parse } = await (await fetch(WIKI, { cache:"no-store" })).json();
-    const data = parseCast(parse.wikitext);
+    const data = { ...parseCast(parse.wikitext), wins: parseWins(parse.wikitext) };
     if (lastBoots !== null && data.boots.length > lastBoots) {
       const t = Object.assign(document.createElement("div"), { className:"toast", textContent:`🔥 New boot: ${data.boots.at(-1)}` });
       document.body.append(t); setTimeout(() => t.remove(), 8000);

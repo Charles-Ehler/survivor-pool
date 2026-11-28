@@ -47,6 +47,51 @@ function parseCast(wikitext) {
   return { cast, boots };
 }
 
+// Individual challenge wins from the Season summary table, keyed by the name
+// Wikipedia uses there ("Mike", "Jelly", "Kilby"). Tribe wins sit inside
+// {{stribe}} templates and are dropped, so only individual wins count.
+// Bracketed names are reward guests, not winners. The table merges cells with
+// rowspan and colspan, so cells are laid on a grid first; Reward is column 3,
+// Immunity column 4, and a merged cell counts once.
+function parseWins(wikitext) {
+  const table = (wikitext.split(/==\s*Season summary\s*==/)[1] || "").split("\n|}")[0];
+  const grid = [];
+  table.split("\n|-").forEach((row, r) => {
+    grid[r] ||= [];
+    let col = 0;
+    for (const line of row.split("\n").filter(l => /^[!|]/.test(l) && !/^\|[+}]/.test(l))) {
+      const attrs = line.slice(1).match(/^\s*(?:(?:rowspan|colspan|align|style|scope)="?[^"\s|;]*"?;?\s*)*\|?/)[0];
+      const span = k => +((attrs.match(k === "rowspan" ? /rowspan="?(\d+)/ : /colspan="?(\d+)/) || [0, 1])[1]);
+      const cell = { text: line.slice(1 + attrs.length) };
+      while (grid[r][col]) col++;
+      for (let dr = 0; dr < span("rowspan"); dr++)
+        for (let dc = 0; dc < span("colspan"); dc++) (grid[r + dr] ||= [])[col + dc] = cell;
+      col += span("colspan");
+    }
+  });
+  const wins = {};
+  ["rew", "imm"].forEach((kind, i) => {
+    for (const cell of new Set(grid.map(row => row[3 + i]).filter(Boolean))) {
+      const text = cell.text.replace(/\{\{nowrap\|([^}]*)\}\}/g, "$1").replace(/\{\{[^{}]*\}\}/g, "")
+        .replace(/<ref[\s\S]*?(<\/ref>|\/>)/g, "").replace(/\[[^\]]*\]/g, "");
+      for (const n of text.split(/,|&|<br\s*\/?>|\band\b/)) {
+        const k = norm(n);
+        if (k) (wins[k] ||= { rew: 0, imm: 0 })[kind]++;
+      }
+    }
+  });
+  return wins;
+}
+
+// Wins for one castaway: Wikipedia's summary may use first name, nickname, or last name.
+function winsFor(name, wins) {
+  const nick = (name.match(/"([^"]+)"/) || [])[1];
+  const w = norm(name).split(" ");
+  const keys = [nick, w.slice(0, -1).join(" "), w[0], w.at(-1), norm(name)].filter(Boolean).map(norm);
+  const hit = keys.find(k => wins[k]);
+  return hit ? wins[hit] : { rew: 0, imm: 0 };
+}
+
 // Every boot, each pick still in the game earns $1. Everyone settles with
 // everyone, so your net is what you earned over each other player, added up.
 function standings(players, boots) {
@@ -64,4 +109,4 @@ function standings(players, boots) {
   }));
 }
 
-if (typeof module !== "undefined") module.exports = { WIKI, norm, parseCast, standings };
+if (typeof module !== "undefined") module.exports = { WIKI, norm, parseCast, parseWins, winsFor, standings };

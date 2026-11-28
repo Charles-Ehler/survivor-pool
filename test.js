@@ -1,6 +1,6 @@
 // Run: node test.js
 const assert = require("assert");
-const { WIKI, norm, parseCast, standings } = require("./pool.js");
+const { WIKI, norm, parseCast, parseWins, winsFor, standings } = require("./pool.js");
 
 const players = [
   { name: "A", picks: ["Patt Cannaday", "Mike Pinsky"] },
@@ -34,6 +34,21 @@ const parsed = parseCast(fixture);
 assert.deepStrictEqual(parsed.boots, ["Aa One", "Bb Two", "Rob Quit", "Lin Noday", "Brady Note", "Kris Dbl", "Dan Dbl"]);
 assert.strictEqual(parsed.cast.find(c => c.name === "Rob Quit").tribe, "toka");
 assert.strictEqual(parsed.cast.find(c => c.name === "Still Here").out, false);
+
+// Season summary: a reward+immunity cell merged across two rows must not
+// shift the next row's eliminated player into the Immunity column.
+const summary = "==Season summary==\n{|\n! No. !! Title\n|-\n" +
+  '! rowspan="2"| 5\n| rowspan="2"| "[[#ep1|A]]"\n| rowspan="2"| Oct\n| rowspan="2" colspan="2"; {{stribe|toka}}\n| {{stribe|savu}}\n| Alexis\n|-\n' +
+  "| {{stribe|dina}}\n| Linnea\n|-\n" +
+  '! 7\n| "[[#ep2|B]]"\n| Nov\n| Brady, {{nowrap|Thien An}}<br />[Guest]\n| Mike\n| none\n| Brady\n|-\n' +
+  '! rowspan="2"| 10\n| rowspan="2"| "[[#ep3|C]]"\n| rowspan="2"| Nov\n| Mike\n| Mike\n| Maggie\n|-\n' +
+  "| {{stribe|none}}\n| Cristian\n| Carter\n|}";
+const wins = parseWins(summary);
+assert.deepStrictEqual(winsFor("Mike Pinsky", wins), { rew: 1, imm: 2 });
+assert.deepStrictEqual(winsFor("Thien An Nguyen", wins), { rew: 1, imm: 0 });
+assert.deepStrictEqual(winsFor("Cristian Chavez", wins), { rew: 0, imm: 1 });
+assert.deepStrictEqual(winsFor("Linnea Capobianco", wins), { rew: 0, imm: 0 });
+assert.deepStrictEqual(winsFor("Guest Person", wins), { rew: 0, imm: 0 });
 
 // The live page still parses and has all four picks.
 fetch(WIKI).then(r => r.json()).then(({ parse }) => {
