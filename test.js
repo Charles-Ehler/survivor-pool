@@ -18,17 +18,27 @@ assert.strictEqual(norm('Angelica "Jelly" Loblack'), "angelica loblack");
 const three = standings([...players, { name: "C", picks: ["Nobody", "X"] }], boots);
 assert.strictEqual(three.reduce((s, p) => s + p.net, 0), 0);
 
-// Parse the real page, then fake two boots into it.
+// Row shapes copied from the real page in November 2026.
+const row = (first, last, cells) => `\n|-\n!scope="row"| {{sortname|${first}|${last}|nolink=1}}\n|30\n|[[Somewhere]]\n${cells}`;
+const fixture = "==Contestants==\n{| class=\"wikitable\"" +
+  row("Aa", "One", '| {{stribe|toka}}\n| 1st voted out\n| {{nowrap|Day 3}}') +              // nowrap day
+  row("Rob", "Quit", '| Quit\n| {{nowrap|Day 6}}') +                                          // no number, no tribe cell
+  row("Bb", "Two", '| {{stribe|savu}}\n| 2nd voted out\n| Day 5') +
+  row("Lin", "Noday", '| {{stribe|dina}}\n| 3rd voted out') +                                  // day not filled in yet
+  row("Brady", "Note", '| {{stribe|toka}}\n| 4th voted out<br />{{efn|On Day 15, he left.}}\n| Day 9') + // footnote day
+  row("Kris", "Dbl", '| {{stribe|savu}}\n| rowspan="2"| {{nowrap|5th & 6th voted out}}\n| rowspan="2"|Day 12') +
+  row("Dan", "Dbl", '| rowspan="2" {{stribe|toka}}') +                                        // covered by the double boot
+  row("Still", "Here", '|\n|') +
+  "\n|}";
+const parsed = parseCast(fixture);
+assert.deepStrictEqual(parsed.boots, ["Aa One", "Bb Two", "Rob Quit", "Lin Noday", "Brady Note", "Kris Dbl", "Dan Dbl"]);
+assert.strictEqual(parsed.cast.find(c => c.name === "Rob Quit").tribe, "toka");
+assert.strictEqual(parsed.cast.find(c => c.name === "Still Here").out, false);
+
+// The live page still parses and has all four picks.
 fetch(WIKI).then(r => r.json()).then(({ parse }) => {
   const live = parseCast(parse.wikitext);
   assert.strictEqual(live.cast.length, 21);
   for (const p of players.flatMap(p => p.picks)) assert(live.cast.some(c => norm(c.name) === norm(p)), p);
-
-  const fake = parse.wikitext
-    .replace("{{sortname|Carter|Krull|nolink=1}}\n|24\n|[[Sioux Falls, South Dakota]]\n| {{void|stribe|savu}}\n|\n|\n|",
-             "{{sortname|Carter|Krull|nolink=1}}\n|24\n|[[Sioux Falls, South Dakota]]\n| {{void|stribe|savu}}\n|\n|2nd voted out\n|5")
-    .replace("{{sortname|Rob|Antonson|nolink=1}}\n|40\n|[[Cumberland, Rhode Island]]\n| {{void|stribe|savu}}\n|\n|\n|",
-             "{{sortname|Rob|Antonson|nolink=1}}\n|40\n|[[Cumberland, Rhode Island]]\n| {{void|stribe|savu}}\n|\n|1st voted out\n|3");
-  assert.deepStrictEqual(parseCast(fake).boots, ["Rob Antonson", "Carter Krull"]);
-  console.log("ok");
+  console.log("ok", live.boots.length, "boots live");
 });

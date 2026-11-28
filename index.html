@@ -21,7 +21,7 @@ const PLAYERS = [
   :root {
     --night:#0b1410; --panel:#13221a; --panel2:#1a2e23; --line:#2a4234;
     --ink:#f4ead6; --muted:#a9bba9; --fire:#ff7a1a; --ember:#ffc24a; --blood:#e2452b;
-    --savu:#3aa0ff; --toka:#ffb000; --none:#9aa39a;
+    --savu:#3aa0ff; --toka:#ffb000; --dina:#c084fc; --tovuto:#4ade80; --none:#9aa39a;
   }
   * { box-sizing:border-box; }
   body {
@@ -77,8 +77,8 @@ const PLAYERS = [
            background:#0008; white-space:nowrap; }
 
   .tribe { display:inline-block; font-size:.7rem; font-weight:800; letter-spacing:.12em; text-transform:uppercase;
-           padding:1px 7px; border-radius:99px; color:#111; }
-  .t-savu { background:var(--savu); } .t-toka { background:var(--toka); } .t-none { background:var(--none); }
+           padding:1px 7px; border-radius:99px; color:#111; background:var(--none); }
+  .t-savu { background:var(--savu); } .t-toka { background:var(--toka); } .t-dina { background:var(--dina); } .t-tovuto { background:var(--tovuto); }
 
   h3 { font-size:2rem; margin:0 0 12px; }
   .cast { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:34px; }
